@@ -7,9 +7,11 @@ from src.domain.study_plan.llm_driver_interface import ILlmDriver
 from src.domain.study_plan.learningMaterialCollector import LearningMaterialCollector
 from src.domain.study_plan.weakSkillAnalyzer import WeakSkillAnalyzer
 from src.domain.study_plan.learningMaterialCollector import LearningMaterialCollector
-from src.domain.study_plan.skillAdvisorAgent import SkillAdvisorAgent
+from src.domain.study_plan.skillAdvisorAgent import SkillAdvisorAgent,BasicSkillAdvisorAgent
 from src.domain.study_plan.learningPlannerAgent import LearningPlannerAgent
-
+from src.domain.study_plan.studyCoachPlannerAgent import StudyCoachPlannerAgent
+from src.domain.study_plan.agentRegistry import *
+# from src.domain.study_plan.agentExecutor import *
 class PlanService:
 
     # コンストラクタ
@@ -28,45 +30,179 @@ class PlanService:
     # 学習計画作成
     def create_plan(self, topic: str, user_id:str) -> dict:
 
+        context = {}
+        context["topic"] = topic
+        context["user_id"] = user_id
+
         # 検索履歴の取得
-        skill_search_histories = self.repository.get_search_history(user_id,topic)
-        
+        context["search_histories"] = (self.repository.get_search_history(context["user_id"],context["topic"]))
+        self.logger.info(f"検索履歴:{context["search_histories"]}")
+           
         # テスト結果の取得
-        test_results = self.repository.get_latest_test_results(user_id,topic)
+        context["test_results"] = (self.repository.get_latest_test_results(context["user_id"],context["topic"]))
+        self.logger.info(f"テスト結果:{context["test_results"]}")
 
-        # 上位５件の弱点スキルをルールベースで判断
-        weak_analyzer = WeakSkillAnalyzer()
-        weak_skills_list = weak_analyzer.analyze(test_results,skill_search_histories,5)
-        
-        # 学習スキル判定(LLM分析)
-        skillAdvisor = SkillAdvisorAgent(self.llm_driver,self.logger)
-        priority_skills = skillAdvisor.advise(topic,weak_skills_list)
+        # オーケストレーションしてみる--------->
+        # 学習計画作成オーケストレータ―での実行計画（LLM判断）
+        planner = StudyCoachPlannerAgent(self.llm_driver,self.logger)
+        execution_plan = planner.execution_plan(context["topic"],context["test_results"],context["search_histories"])
+        self.logger.info(f"Agent実行順:{execution_plan}")
 
-        # 学習スキル教材のRAG検索
-        learningMaterialCollector = LearningMaterialCollector(
-           self.search_repository,
-           self.logger)
-        knowledge_result = learningMaterialCollector.collect(topic,priority_skills)
+        # 弱点分析の上位件数（固定値：5件）
+        context["top"] = 5
 
-        # 学習計画の提案（LLM生成）
-        learningPlanner = LearningPlannerAgent(self.llm_driver,self.logger)
-        learning_plan = learningPlanner.create_plan(
-           topic,
-           test_results,
-           skill_search_histories,
-           priority_skills,
-           knowledge_result)
+        # LLM実行順の判定結果確認
+        for item in execution_plan.items:
+            self.logger.info(
+                f"""
+                step={item.steps}
+                reason={item.reason}
+                input={item.input}
+                output={item.output}
+                """
+            )
 
-        # 学習計画の返却
+        # Agent の登録
+        registry = AgentRegistry()
+        # 弱点スキル選定
+        registry.register("weak_skill_analysis",
+                          AgentDefinition(
+                             WeakSkillAnalyzer(self.logger),"analyze"))
+        # 学習スキル判定（テスト結果・検索履歴から判断）
+        registry.register("skill_advice",
+                          AgentDefinition(
+                             SkillAdvisorAgent(self.llm_driver,self.logger),"advise"))
+        # 学習スキル判定（初回学習者向け）
+        registry.register("basic_skill",
+                          AgentDefinition(
+                             BasicSkillAdvisorAgent(self.logger),"advise"))
+        # 学習スキル用教材収集
+        registry.register("material_collect",
+                          AgentDefinition(
+                             LearningMaterialCollector(self.search_repository,self.logger),"collect"))
+        # 学習スキル別学習計画提案
+        registry.register("learning_plan",
+                          AgentDefinition(
+                             LearningPlannerAgent(self.llm_driver,self.logger),"create_plan"))
+
+        # 学習計画作成オーケストレータ―での実行計画に従いAgent実行
+        index = 0
+        while index < len(execution_plan.items):
+            item = execution_plan.items[index]
+            # 実行Agent定義
+            agent = registry.get(item.steps)
+            # 実行Agentのパラメータ設定
+            params = [
+                context[key]
+                for key in item.input
+            ]
+            # 実行Agentの呼び出し
+            result = getattr(
+                agent.instance,
+                agent.method_name
+            )(*params)
+            # 実行Agentの戻り値格納
+            context[item.output] = result
+            index += 1
+
+            # # 実行Agent再計画を検出した場合は、再計画する
+            # if "review_result" in context:
+            #     additional_plan =planner.replan(context)
+            #     execution_plan.items.extend(additional_plan.items)
+
+        # 学習スキル別学習計画提案の返却
         return {
             "status": "success",
             "data": {
                 "topic": topic,
                 "items": [
                    item.model_dump() 
-                   for item in learning_plan.items]
+                   for item in context["learning_plans"].items]
             }
         }
+
+        # オーケストレーションしてみる--------->
+        # for item in execution_plan.items:
+          # # 上位５件の弱点スキルをルールベースで判断
+          # if item.steps == "weak_skill_analysis":
+          #   weak_analyzer = WeakSkillAnalyzer()
+          #   context["weak_skill"] = (weak_analyzer.analyze(context["test_result"],context["search_history"],5))
+          #   self.logger.info(f"弱点スキル:{context["weak_skill"]}")
+
+          # # 学習スキル判定(LLM分析)
+          # if item.steps == "skill_advice":
+          #   skillAdvisor = SkillAdvisorAgent(self.llm_driver,self.logger)
+          #   context["priority_skills"] = (skillAdvisor.advise(context["topic"],context["weak_skills"]))
+          #   self.logger.info(f"学習優先スキル:{context["priority_skills"]}")
+
+          # # 初回学習者向け学習スキルの設定
+          # if item.steps == "basic_skill":
+          #   basicSkillAdvisor = BasicSkillAdvisorAgent(self.logger)
+          #   context["priority_skills"] = (basicSkillAdvisor.advise(context["topic"]))
+          #   self.logger.info(f"学習優先スキル:{context["priority_skills"]}")
+
+          # # 学習スキル教材のRAG検索
+          # if item.steps == "material_collect":
+          #   learningMaterialCollector = LearningMaterialCollector(
+          #     self.search_repository,
+          #     self.logger)
+          #   context["knowledge_results"] = (learningMaterialCollector.collect(context["topic"],context["priority_skills"]))
+
+          # # 学習計画のLLM提案
+          # if item.steps == "learning_plan":
+          #   learningPlanner = LearningPlannerAgent(self.llm_driver,self.logger)
+          #   learning_plan = learningPlanner.create_plan(
+          #     context["topic"],
+          #     context["test_results"],
+          #     context["search_histories"],
+          #     context["priority_skills"],
+          #     context["knowledge_results"] )
+
+        # # 学習計画の返却
+        # return {
+        #     "status": "success",
+        #     "data": {
+        #         "topic": topic,
+        #         "items": [
+        #            item.model_dump() 
+        #            for item in learning_plan.items]
+        #     }
+        # }
+        # <--------------------  オーケストレーションしてみる
+
+        # # 上位５件の弱点スキルをルールベースで判断
+        # weak_analyzer = WeakSkillAnalyzer()
+        # weak_skills_list = weak_analyzer.analyze(test_results,skill_search_histories,5)
+        
+        # # 学習スキル判定(LLM分析)
+        # skillAdvisor = SkillAdvisorAgent(self.llm_driver,self.logger)
+        # priority_skills = skillAdvisor.advise(topic,weak_skills_list)
+
+        # # 学習スキル教材のRAG検索
+        # learningMaterialCollector = LearningMaterialCollector(
+        #    self.search_repository,
+        #    self.logger)
+        # knowledge_result = learningMaterialCollector.collect(topic,priority_skills)
+
+        # # 学習計画のLLM提案
+        # learningPlanner = LearningPlannerAgent(self.llm_driver,self.logger)
+        # learning_plan = learningPlanner.create_plan(
+        #    topic,
+        #    test_results,
+        #    skill_search_histories,
+        #    priority_skills,
+        #    knowledge_result)
+
+        # # 学習計画の返却
+        # return {
+        #     "status": "success",
+        #     "data": {
+        #         "topic": topic,
+        #         "items": [
+        #            item.model_dump() 
+        #            for item in learning_plan.items]
+        #     }
+        # }
 
         # ***************LearningMaterialCollectorに切り出し---------->
         # # 上位３件の弱点を分析

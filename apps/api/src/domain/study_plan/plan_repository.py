@@ -101,15 +101,23 @@ class FakeStudyPlanRepository:
         topic :str
     ) -> list[TestResult]:
 
-        return [
-            TestResult(skill_code="pydantic,json",correct_rate=50),
-            TestResult(skill_code="test",correct_rate=80),
-            TestResult(skill_code="conditionals",correct_rate=30),
-            TestResult(skill_code="classes,objects",correct_rate=70),
-            TestResult(skill_code="file_io",correct_rate=50),
-            TestResult(skill_code="functions_advanced",correct_rate=60),
-            TestResult(skill_code="classes,objects",correct_rate=10)
-        ]
+        if user_id == "user001":
+            return[]
+        elif user_id == "user002":
+            return [
+                TestResult(skill_code="pydantic,json",correct_rate=50),
+                TestResult(skill_code="test",correct_rate=80),
+                TestResult(skill_code="conditionals",correct_rate=30),
+                TestResult(skill_code="classes,objects",correct_rate=70),
+                TestResult(skill_code="file_io",correct_rate=50),
+                TestResult(skill_code="functions_advanced",correct_rate=60),
+                TestResult(skill_code="classes,objects",correct_rate=10)
+            ]
+        else:
+            return [
+                TestResult(skill_code="classes",correct_rate=50),
+                TestResult(skill_code="objects",correct_rate=10)
+            ]
 
     # 検索履歴の取得（現時点はダミーで固定値返却）
     def get_search_history(
@@ -117,15 +125,20 @@ class FakeStudyPlanRepository:
         user_id: str,
         topic :str
     ) -> list[SearchHistory]:
-
-        return [
-            SearchHistory(skill_code=f"file_io",search_count=10),
-            SearchHistory(skill_code="conditionals",search_count=1),
-            SearchHistory(skill_code=f"test",search_count=5),
-            SearchHistory(skill_code=f"loop",search_count=5),
-            SearchHistory(skill_code=f"functions_advanced",search_count=8),
-            SearchHistory(skill_code=f"classes,objects",search_count=15)
-        ]
+        
+        if user_id == "user001":
+            return[]
+        elif user_id == "user002":
+            return [
+                SearchHistory(skill_code=f"file_io",search_count=10),
+                SearchHistory(skill_code="conditionals",search_count=1),
+                SearchHistory(skill_code=f"test",search_count=5),
+                SearchHistory(skill_code=f"loop",search_count=5),
+                SearchHistory(skill_code=f"functions_advanced",search_count=8),
+                SearchHistory(skill_code=f"classes,objects",search_count=15)
+            ]
+        else:
+            return []
 
 # 検索ナレッジ（教材資材）のRAG検索クラス
 class SearchKnowledgeRepository:

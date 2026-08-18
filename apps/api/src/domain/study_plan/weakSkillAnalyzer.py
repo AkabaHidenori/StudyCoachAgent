@@ -1,3 +1,4 @@
+import logging
 from .plan_models import *
 
 # テスト結果・検索履歴からルールベースでの弱点スキルを選定する
@@ -17,6 +18,9 @@ class WeakSkillAnalyzer:
       lambda result: result.search_count >= 5
     ]
 
+    def __init__(self,logger: logging.Logger):
+        self.logger = logger
+
     # 弱点Skillを分析して返す
     def analyze(
         self,
@@ -24,6 +28,8 @@ class WeakSkillAnalyzer:
         skill_search_histories: list[SearchHistory],
         top:int
     ) -> list[WeakSkill]:
+
+      self.logger.info("WeakSkillAnalyzer::analyze Call!!!!  ")
 
       # テスト結果と検索履歴リストをマップ化
       test_result_map = {

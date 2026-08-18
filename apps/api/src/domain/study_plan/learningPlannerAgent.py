@@ -20,6 +20,7 @@ class LearningPlannerAgent:
         learning_skills: list[PrioritySkill],
         knowledgeResult: list[SearchKnowledgeResult]
     ) -> LearningPlan:
+        self.logger.info("LearningPlannerAgent::create_plan Call!!!!  ")
 
         # LLMプロンプト作成
         prompt = PromptBuilder.build_learning_plan_prompt(
@@ -29,11 +30,11 @@ class LearningPlannerAgent:
             learning_skills,
             knowledgeResult
         ) 
-        self.logger.info(f"LearningPlannerAgent Prompt:{prompt}")
+        # self.logger.info(f"LearningPlannerAgent Prompt:{prompt}")
       
         # LLM呼び出し
         response_text = self.llm_driver.generate(prompt)
-        self.logger.info(f"LearningPlannerAgent Response output: {response_text}")
+        # self.logger.info(f"LearningPlannerAgent Response output: {response_text}")
             
         # LLMレスポンスの入力チェック
         try:
@@ -44,10 +45,14 @@ class LearningPlannerAgent:
         except json.JSONDecodeError as ex:
           # JSON形式不正
           self.logger.error(ex)
+          self.logger.exception(response_text)
           raise ValueError("LearningPlannerAgent response json format error") from ex
         except Exception as ex:
           # レスポンス項目チェック不正
           self.logger.exception(ex)
+          self.logger.exception(response_text)
           raise ValueError("LearningPlannerAgent response validation error") from ex
 
         return plan
+
+       

@@ -112,3 +112,35 @@ class PrioritySkill(BaseModel):
 # LLM学習スキルからのレスポンス（JSON形式のリスト）
 class PrioritySkillList(BaseModel):
     items: list[PrioritySkill]
+
+# エージェント実行step設定（AI判断結果）
+class ExecutionPlan(BaseModel):
+    steps: str
+    reason: str 
+    output: str
+    input : list[str] = []
+
+    # stepsの項目チェック
+    @field_validator("steps")
+    @classmethod
+    def validate_steps(cls, value):
+        # 実行可能なstepsは4つのみ
+        step_list = ["weak_skill_analysis","skill_advice","material_collect","learning_plan","basic_skill"]
+        if value not in step_list :
+            print(f"steps={value}")
+            raise ValueError(
+                "steps が不適切です"
+            )          
+        return value
+    
+# エージェント実行step設定のレスポンス（JSON形式のリスト）
+class ExecutionPlanList(BaseModel):
+    items: list[ExecutionPlan]
+
+# 学習教材評価結果
+class ReviewResult(BaseModel):
+    next_action :Literal[
+        "basic_skill",
+        "learning_plan"
+    ]
+    reason :str

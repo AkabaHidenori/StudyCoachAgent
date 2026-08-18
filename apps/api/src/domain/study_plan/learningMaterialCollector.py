@@ -17,6 +17,7 @@ class LearningMaterialCollector:
 
     # テスト結果（複数）からの上位３件の弱点スキルに関連する教材をRAG検索
     def collect(self, topic: str,priority_skills: list[PrioritySkill]) -> list[SearchKnowledgeResult]:
+        self.logger.info("LearningMaterialCollector::collect Call!!!!  ")
 
         try:
           search_results = []
