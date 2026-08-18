@@ -137,10 +137,11 @@ class ExecutionPlan(BaseModel):
 class ExecutionPlanList(BaseModel):
     items: list[ExecutionPlan]
 
-# 学習教材評価結果
-class ReviewResult(BaseModel):
-    next_action :Literal[
-        "basic_skill",
-        "learning_plan"
-    ]
-    reason :str
+# 学習教材収集状態で判断するため不要となる
+# # 学習教材評価結果
+# class ReviewResult(BaseModel):
+#     next_action :Literal[
+#         "basic_skill",
+#         "learning_plan"
+#     ]
+#     reason :str

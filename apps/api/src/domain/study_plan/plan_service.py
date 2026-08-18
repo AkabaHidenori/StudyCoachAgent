@@ -71,10 +71,12 @@ class PlanService:
         registry.register("material_collect",
                           AgentDefinition(
                              LearningMaterialCollector(self.search_repository,self.logger),"collect"))
-        # 学習スキル用教材収集結果評価
-        registry.register("material_review",
-                          AgentDefinition(
-                             MaterialSearchReviewAgent(self.logger),"review"))
+
+        # # 学習スキル用教材収集結果評価(学習教材収集状態で判断するため不要となる)
+        # registry.register("material_review",
+        #                   AgentDefinition(
+        #                      MaterialSearchReviewAgent(self.logger),"review"))
+
         # 学習スキル別学習計画提案
         registry.register("learning_plan",
                           AgentDefinition(
@@ -82,7 +84,10 @@ class PlanService:
 
         # 学習計画作成オーケストレータ―での実行計画に従いAgent実行
         index = 0
-        replan = False
+        context["workflow_state"] = {
+            "retry_count": 0,       # Agent実行計画のリトライ回数
+            "material_count": 0     # 学習教材の収集件数
+        }
         while index < len(execution_plan.items):
             item = execution_plan.items[index]
             # 実行Agent定義
@@ -99,11 +104,17 @@ class PlanService:
             )(*params)
             # 実行Agentの戻り値格納
             context[item.output] = result
-            # 最初に実行Agent再計画を検出した場合は、再計画する
-            if item.output == "review_result" and replan==False:
-                additional_plan =planner.replan(context)
-                execution_plan.items.extend(additional_plan.items)
-                replan = True
+            # 学習教材収集件数の更新
+            if item.output == "knowledge_results":
+                total_count = 0
+                for result in context[item.output]:
+                    total_count += len(result.hits)
+                context["workflow_state"]["material_count"] = total_count
+                # 学習教材収集後に、Agent実行計画を再計画する
+                if context["workflow_state"]["retry_count"] == 0 :
+                    additional_plan =planner.replan(context)
+                    execution_plan.items.extend(additional_plan.items)
+                context["workflow_state"]["retry_count"] += 1
             index += 1
 
         # 学習スキル別学習計画提案の返却

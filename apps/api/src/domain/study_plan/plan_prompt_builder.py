@@ -296,15 +296,6 @@ Agent名：material_collect
    出力：
    　学習教材：knowledge_results
 
-Agent名：material_review
-   学習教材の件数を評価するエージェントです。
-   実行条件：
-   　学習教材の収集エージェント実行後に行う。
-   入力：
-   　学習教材：knowledge_results
-   出力：
-   　学習教材評価結果：review_result
-
 {test_result}
 
 {search_history}
@@ -346,30 +337,25 @@ Agent名：material_review
   "reason":"学習対象スキルを決定した後で、学習対象スキルに対する教材を収集する",
   "input":["topic","priority_skills"],
   "output":"knowledge_results"
-}},
-{{
-  "steps":"material_review",
-  "reason":"学習教材収集後に学習教材の件数を評価する",
-  "input":["knowledge_results"],
-  "output":"review_result"
 }}
 ]
 }}
 """
 
+# 学習教材の取得件数（状態）にて再評価を実施する場合
     # 学習計画作成オーケストレータ―（LLM生成）再計画用プロンプト作成
     @staticmethod
     def build_execution_replan_prompt(
         topic: str,
-        review_result: ReviewResult
+        workflow_state: dict
       ) -> str:
 
       return f"""
 あなたは学習支援エージェントの司令塔です。
-実行アクションから、利用可能なAgentの実行順を決定します。
+学習教材件数から、利用可能なAgentにて、次に実行するAgent実行順を決定します。
 
-実行アクション：
-{review_result.next_action}
+学習教材件数：{workflow_state["material_count"]}
+再計画回数　：{workflow_state["retry_count"]}
 
 利用可能なAgent：
 Agent名：basic_skill
@@ -414,9 +400,10 @@ Agent名：learning_plan
 - [reason]には実行順を決定した理由を設定する
 - [input]には、実行「Agent名」に記載された入力をリスト形式で設定する
 - [output]には、実行「Agent名」に記載された出力を設定する
-- 実行アクションが"basic_skill"の場合は、初回学習者として判断する
-- 実行アクションが"learning_plan"の場合は、初回学習者ではない
-- 実行アクションが"learning_plan"の場合は、学習教材収集済状態と判断して、実行順を回答する
+- 学習教材件数が0件の場合は、初回学習者として判断する
+- 学習教材件数が0件以外の場合は、初回学習者ではない
+- 学習教材件数が0件以外の場合は、学習教材収集済状態と判断して、実行順を回答する
+- 再計画回数が2以上の場合は、「Agent名：learning_plan」のみ実行する
 
 出力形式：
 以下のJSON形式のみで回答してください。
@@ -455,3 +442,224 @@ Agent名：learning_plan
 ]
 }}
 """
+
+# MaterialSearchReviewAgentでの再評価を実施する場合
+#     # 学習計画作成オーケストレータ―（LLM生成）用プロンプト作成
+#     @staticmethod
+#     def build_execution_plan_prompt(
+#         topic: str,
+#         test_results: list[TestResult],
+#         search_histories: list[WeakSkill]
+#                 ) -> str:
+
+#       # テスト結果の展開
+#       test_result = PromptBuilder.build_test_result(test_results)
+#       # 検索履歴の展開
+#       search_history = PromptBuilder.build_search_history(search_histories)
+
+#       return f"""
+# あなたは学習支援エージェントの司令塔です。
+# 適切な学習計画作成にあたり、利用者の「テスト結果・検索回数」の内容から、
+# 利用可能なAgentの実行順を決定します。
+
+# 利用可能なAgent：
+# Agent名：weak_skill_analysis
+#    テスト結果と検索回数から、弱点スキルを抽出するエージェントです。
+#    実行条件：
+#    　テスト結果または検索回数の何れかが存在する
+#    入力：
+#    　テスト結果：test_results
+#    　検索回数：search_histories
+#    　上位件数：top
+#    出力：
+#    　弱点スキル：weak_skills
+
+# Agent名：skill_advice
+#    学習するべきスキルを決定するエージェントです。
+#    実行条件：
+#    　弱点スキルが存在する
+#    入力：
+#    　学習トピック：topic
+#    　弱点スキル：weak_skills
+#    出力：
+#    　学習優先スキル：priority_skills
+
+# Agent名：basic_skill
+#    初回学習者が学習するべきスキルを決定するエージェントです。
+#    実行条件：
+#    　テスト結果または検索回数が存在しない
+#    入力：
+#    　学習トピック：topic
+#    出力：
+#    　学習優先スキル：priority_skills
+
+# Agent名：material_collect
+#    学習スキルに対する学習教材の収集を行うエージェントです。
+#    実行条件：
+#    　学習対象スキルが決定している
+#    入力：
+#    　学習トピック：topic
+#    　学習優先スキル：priority_skills
+#    出力：
+#    　学習教材：knowledge_results
+
+# Agent名：material_review
+#    学習教材の件数を評価するエージェントです。
+#    実行条件：
+#    　学習教材の収集エージェント実行後に行う。
+#    入力：
+#    　学習教材：knowledge_results
+#    出力：
+#    　学習教材評価結果：review_result
+
+# {test_result}
+
+# {search_history}
+
+# ルール:
+# - 利用可能なAgentに記載の「Agent名」のみで実行順に回答する
+# - Agentは必要と判断した場合のみ実行すること
+# - 不要なAgentは実行しなくてよい
+# - [steps]には「Agent名」を設定する
+# - [steps]は重複しないこと
+# - [reason]には実行順を決定した理由を設定する
+# - [input]には、実行「Agent名」に記載された入力をリスト形式で設定する
+# - [output]には、実行「Agent名」に記載された出力を設定する
+
+# 出力形式：
+# 以下のJSON形式のみで回答してください。
+# {{
+# "items":[
+# {{
+#   "steps":"Agent名",
+#   "reason":"理由",
+#   "input":"入力",
+#   "output":"出力"
+# }}
+# ]
+# }}
+
+# 回答例：
+# {{
+# "items":[
+# {{
+#   "steps":"basic_skill",
+#   "reason":"テスト結果・検索回数が存在せず、初回学習向けの学習対象スキルを決定する",
+#   "input":["topic"],
+#   "output":"priority_skills"
+# }},
+# {{
+#   "steps":"material_collect",
+#   "reason":"学習対象スキルを決定した後で、学習対象スキルに対する教材を収集する",
+#   "input":["topic","priority_skills"],
+#   "output":"knowledge_results"
+# }},
+# {{
+#   "steps":"material_review",
+#   "reason":"学習教材収集後に学習教材の件数を評価する",
+#   "input":["knowledge_results"],
+#   "output":"review_result"
+# }}
+# ]
+# }}
+# """
+
+
+#     # 学習計画作成オーケストレータ―（LLM生成）再計画用プロンプト作成
+#     @staticmethod
+#     def build_execution_replan_prompt(
+#         topic: str,
+#         review_result: ReviewResult
+#       ) -> str:
+
+#       return f"""
+# あなたは学習支援エージェントの司令塔です。
+# 実行アクションから、利用可能なAgentの実行順を決定します。
+
+# 実行アクション：
+# {review_result.next_action}
+
+# 利用可能なAgent：
+# Agent名：basic_skill
+#    初回学習者が学習するべきスキルを決定するエージェントです。
+#    実行条件：
+#    　実行アクションが"basic_skill"の場合実行する
+#    入力：
+#    　学習トピック：topic
+#    出力：
+#    　学習優先スキル：priority_skills
+
+# Agent名：material_collect
+#    初回学習者が学習するスキルに対する学習教材の収集を行うエージェントです。
+#    実行条件：
+#    　実行アクションが"basic_skill"の場合実行する
+#    　学習対象スキルが決定している
+#    入力：
+#    　学習トピック：topic
+#    　学習優先スキル：priority_skills
+#    出力：
+#    　学習教材：knowledge_results
+
+# Agent名：learning_plan
+#    学習教材から、学習計画を作成するエージェントです。
+#    実行条件：
+#    　最後に実行する
+#    入力：
+#    　学習トピック：topic
+#    　テスト結果：test_results
+#    　検索回数：search_histories
+#    　学習優先スキル：priority_skills
+#    　学習教材：knowledge_results
+#    出力：
+#    　学習計画：learning_plans
+
+# ルール:
+# - 利用可能なAgentに記載の「Agent名」のみで実行順に回答する
+# - Agentは必要と判断した場合のみ実行すること
+# - 不要なAgentは実行しなくてよい
+# - [steps]には「Agent名」を設定する
+# - [steps]は重複しないこと
+# - [reason]には実行順を決定した理由を設定する
+# - [input]には、実行「Agent名」に記載された入力をリスト形式で設定する
+# - [output]には、実行「Agent名」に記載された出力を設定する
+# - 実行アクションが"basic_skill"の場合は、初回学習者として判断する
+# - 実行アクションが"learning_plan"の場合は、初回学習者ではない
+# - 実行アクションが"learning_plan"の場合は、学習教材収集済状態と判断して、実行順を回答する
+
+# 出力形式：
+# 以下のJSON形式のみで回答してください。
+# {{
+# "items":[
+# {{
+#   "steps":"Agent名",
+#   "reason":"理由",
+#   "input":"入力",
+#   "output":"出力"
+# }}
+# ]
+# }}
+
+# 回答例：
+# {{
+# "items":[
+# {{
+#   "steps":"basic_skill",
+#   "reason":"初回学習者であり、初回学習向けの学習対象スキルを決定する必要がある",
+#   "input":["topic"],
+#   "output":"priority_skills"
+# }},
+# {{
+#   "steps":"material_collect",
+#   "reason":"初回学習向けの学習対象スキルに対する教材を収集する",
+#   "input":["topic","priority_skills"],
+#   "output":"knowledge_results"
+# }},
+# {{
+#   "steps":"learning_plan",
+#   "reason":"学習教材収集後に、学習計画を提案する",
+#   "input":["topic","test_results","search_histories","priority_skills","knowledge_results"],
+#   "output":"learning_plans"
+# }}
+# ]
+# }}
+# """

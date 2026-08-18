@@ -66,10 +66,10 @@ class StudyCoachPlannerAgent:
 
       # LLMプロンプト作成
       topic=context["topic"]
-      review_result = context["review_result"]
+      workflow_state = context["workflow_state"]
       prompt = PromptBuilder.build_execution_replan_prompt(
           topic,
-          review_result
+          workflow_state
       ) 
       # self.logger.info(f"StudyCoachPlannerAgent replan Prompt:{prompt}")
     
