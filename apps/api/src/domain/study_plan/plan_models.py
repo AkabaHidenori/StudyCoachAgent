@@ -125,7 +125,7 @@ class ExecutionPlan(BaseModel):
     @classmethod
     def validate_steps(cls, value):
         # 実行可能なstepsは4つのみ
-        step_list = ["weak_skill_analysis","skill_advice","material_collect","learning_plan","basic_skill"]
+        step_list = ["weak_skill_analysis","skill_advice","material_collect","learning_plan","basic_skill","material_review"]
         if value not in step_list :
             print(f"steps={value}")
             raise ValueError(

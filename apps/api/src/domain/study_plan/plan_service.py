@@ -11,6 +11,8 @@ from src.domain.study_plan.skillAdvisorAgent import SkillAdvisorAgent,BasicSkill
 from src.domain.study_plan.learningPlannerAgent import LearningPlannerAgent
 from src.domain.study_plan.studyCoachPlannerAgent import StudyCoachPlannerAgent
 from src.domain.study_plan.agentRegistry import *
+from src.domain.study_plan.materialSearchReviewAgent import *
+
 # from src.domain.study_plan.agentExecutor import *
 class PlanService:
 
@@ -46,21 +48,10 @@ class PlanService:
         # 学習計画作成オーケストレータ―での実行計画（LLM判断）
         planner = StudyCoachPlannerAgent(self.llm_driver,self.logger)
         execution_plan = planner.execution_plan(context["topic"],context["test_results"],context["search_histories"])
-        self.logger.info(f"Agent実行順:{execution_plan}")
+        # self.logger.info(f"Agent実行順:{execution_plan}")
 
         # 弱点分析の上位件数（固定値：5件）
         context["top"] = 5
-
-        # LLM実行順の判定結果確認
-        for item in execution_plan.items:
-            self.logger.info(
-                f"""
-                step={item.steps}
-                reason={item.reason}
-                input={item.input}
-                output={item.output}
-                """
-            )
 
         # Agent の登録
         registry = AgentRegistry()
@@ -80,6 +71,10 @@ class PlanService:
         registry.register("material_collect",
                           AgentDefinition(
                              LearningMaterialCollector(self.search_repository,self.logger),"collect"))
+        # 学習スキル用教材収集結果評価
+        registry.register("material_review",
+                          AgentDefinition(
+                             MaterialSearchReviewAgent(self.logger),"review"))
         # 学習スキル別学習計画提案
         registry.register("learning_plan",
                           AgentDefinition(
@@ -87,6 +82,7 @@ class PlanService:
 
         # 学習計画作成オーケストレータ―での実行計画に従いAgent実行
         index = 0
+        replan = False
         while index < len(execution_plan.items):
             item = execution_plan.items[index]
             # 実行Agent定義
@@ -103,12 +99,12 @@ class PlanService:
             )(*params)
             # 実行Agentの戻り値格納
             context[item.output] = result
+            # 最初に実行Agent再計画を検出した場合は、再計画する
+            if item.output == "review_result" and replan==False:
+                additional_plan =planner.replan(context)
+                execution_plan.items.extend(additional_plan.items)
+                replan = True
             index += 1
-
-            # # 実行Agent再計画を検出した場合は、再計画する
-            # if "review_result" in context:
-            #     additional_plan =planner.replan(context)
-            #     execution_plan.items.extend(additional_plan.items)
 
         # 学習スキル別学習計画提案の返却
         return {
