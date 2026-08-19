@@ -141,12 +141,3 @@ class ExecutionPlanList(BaseModel):
 class WorkflowState(BaseModel):
     material_count :int  = Field(ge=0)
     retry_count :int  = Field(ge=0)
-
-# 学習教材収集状態で判断するため不要となる
-# # 学習教材評価結果
-# class ReviewResult(BaseModel):
-#     next_action :Literal[
-#         "basic_skill",
-#         "learning_plan"
-#     ]
-#     reason :str
