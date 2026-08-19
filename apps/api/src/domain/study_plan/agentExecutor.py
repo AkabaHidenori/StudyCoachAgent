@@ -1,9 +1,9 @@
-from src.domain.study_plan.weakSkillAnalyzer import *
-from src.domain.study_plan.skillAdvisorAgent import *
-from src.domain.study_plan.learningMaterialCollector import *
-from src.domain.study_plan.learningPlannerAgent import *
 
 # AgentDefinitionの採用にてアダプターは全て不要となった
+# from src.domain.study_plan.weakSkillAnalyzer import *
+# from src.domain.study_plan.skillAdvisorAgent import *
+# from src.domain.study_plan.learningMaterialCollector import *
+# from src.domain.study_plan.learningPlannerAgent import *
 
 # # LearningPlannerAgentのアダプター
 # class LearningPlannerAgentExecutor:

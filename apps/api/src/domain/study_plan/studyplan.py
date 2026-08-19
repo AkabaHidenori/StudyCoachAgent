@@ -4,7 +4,7 @@ import json
 import azure.functions as func
 from azure.search.documents import SearchClient
 from azure.core.credentials import AzureKeyCredential
-from src.domain.study_plan.plan_repository import *
+from src.domain.study_plan.plan_repository import SearchKnowledgeRepository,FakeStudyPlanRepository,SqlServerStudyPlanRepository
 from src.utils.db import SqlServerDatabase
 from src.domain.study_plan.plan_service import PlanService
 from src.domain.study_plan.llm_driver import LlmDriver

@@ -1,7 +1,7 @@
 import json
 import logging
 from src.domain.study_plan.plan_models import *
-from src.domain.study_plan.plan_prompt_builder import *
+from src.domain.study_plan.plan_prompt_builder import PromptBuilder
 from src.domain.study_plan.llm_driver_interface import ILlmDriver
 
 # LLM：学習計画の提案

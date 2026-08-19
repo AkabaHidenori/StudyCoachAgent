@@ -1,7 +1,7 @@
 
 import logging
 from src.domain.study_plan.plan_models import *
-from src.domain.study_plan.repository_interface  import *
+from src.domain.study_plan.repository_interface  import ISearchKnowledgeRepository
 
 # テスト結果から弱点を分析し、学習教材を収集（RAG検索）する
 class LearningMaterialCollector:

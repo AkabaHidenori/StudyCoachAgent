@@ -1,5 +1,5 @@
 import logging
-from .plan_models import *
+from src.domain.study_plan.plan_models import *
 
 # テスト結果・検索履歴からルールベースでの弱点スキルを選定する
 # ・弱点スコアは、テスト結果（100-点数）＋検索回数×5　でスコア化する

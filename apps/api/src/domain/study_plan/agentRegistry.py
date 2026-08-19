@@ -1,4 +1,4 @@
-from src.domain.study_plan.agentInterface import *
+from src.domain.study_plan.agentInterface import IAgent
 
 class AgentDefinition:
 
