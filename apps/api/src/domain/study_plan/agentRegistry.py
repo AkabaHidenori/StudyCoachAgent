@@ -1,5 +1,6 @@
 from src.domain.study_plan.agentInterface import IAgent
 
+# Agentの実行定義
 class AgentDefinition:
 
     def __init__(
@@ -28,3 +29,5 @@ class AgentRegistry:
     ) -> IAgent:
 
         return self._agents[name]
+
+

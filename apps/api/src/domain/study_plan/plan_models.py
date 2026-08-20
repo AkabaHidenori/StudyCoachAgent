@@ -115,6 +115,7 @@ class PrioritySkillList(BaseModel):
 
 # エージェント実行step設定（AI判断結果）
 class ExecutionPlan(BaseModel):
+    type: Literal["agent","tool"]
     steps: str
     reason: str 
     output: str
@@ -141,3 +142,8 @@ class ExecutionPlanList(BaseModel):
 class WorkflowState(BaseModel):
     material_count :int  = Field(ge=0)
     retry_count :int  = Field(ge=0)
+
+# ワークフローイベント
+class WorkflowEvent(BaseModel):
+    event_type: str
+    reason: str

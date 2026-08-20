@@ -252,7 +252,7 @@ class PromptBuilder:
       return f"""
 あなたは学習支援エージェントの司令塔です。
 適切な学習計画作成にあたり、利用者の「テスト結果・検索回数」の内容から、
-利用可能なAgentでAgent実行計画を決定します。
+利用可能なAgent/Toolで実行計画を決定します。
 
 利用可能なAgent：
 Agent名：weak_skill_analysis
@@ -285,8 +285,9 @@ Agent名：basic_skill
    出力：
    　学習優先スキル：priority_skills
 
-Agent名：material_collect
-   学習スキルに対する学習教材の収集を行うエージェントです。
+利用可能なTool：
+Tool名：material_collect
+   学習スキルに対する学習教材の収集を行うツールです。
    実行条件：
    　学習対象スキルが決定している
    入力：
@@ -300,21 +301,23 @@ Agent名：material_collect
 {search_history}
 
 ルール:
-- 利用可能なAgentに記載の「Agent名」のみで実行順に回答する
-- Agentは必要と判断した場合のみ実行すること
-- 不要なAgentは実行しなくてよい
-- [steps]には「Agent名」を設定する
+- 利用可能なAgent/Toolに記載の「Agent名/Tool名」のみで実行順に回答する
+- Agent/Toolは必要と判断した場合のみ実行すること
+- 不要なAgent/Toolは実行しなくてよい
+- [type]には 実行「Agent名/Tool名」からagent/toolの何れかを設定する
+- [steps]には「Agent名/Tool名」を設定する
 - [steps]は重複しないこと
 - [reason]には実行順を決定した理由を設定する
-- [input]には、実行「Agent名」に記載された入力の項目名（英字）の全てをリスト形式で設定する
-- [output]には、実行「Agent名」に記載された出力の項目名（英字）を設定する
+- [input]には、実行「Agent名/Tool名」に記載された入力の項目名（英字）の全てをリスト形式で設定する
+- [output]には、実行「Agent名/Tool名」に記載された出力の項目名（英字）を設定する
 
 出力形式：
 以下のJSON形式のみで回答してください。
 {{
 "items":[
 {{
-  "steps":"Agent名",
+  "type":"agent/tool",
+  "steps":"Agent名/Tool名",
   "reason":"理由",
   "input":["入力項目名"],
   "output":"出力"
@@ -326,12 +329,14 @@ Agent名：material_collect
 {{
 "items":[
 {{
+  "type":"agent",
   "steps":"basic_skill",
   "reason":"テスト結果・検索回数が存在せず、初回学習向けの学習対象スキルを決定する",
   "input":["topic"],
   "output":"priority_skills"
 }},
 {{
+  "type":"tool",
   "steps":"material_collect",
   "reason":"学習対象スキルを決定した後で、学習対象スキルに対する教材を収集する",
   "input":["topic","priority_skills"],
@@ -351,7 +356,7 @@ Agent名：material_collect
 
       return f"""
 あなたは学習支援エージェントの司令塔です。
-学習教材件数から、次に実行するAgent実行計画を決定します。
+学習教材件数から、次に実行するAgent/Toolの実行計画を決定します。
 
 学習教材件数：{workflow_state.material_count}
 再計画回数　：{workflow_state.retry_count}
@@ -366,16 +371,6 @@ Agent名：basic_skill
    出力：
    　学習優先スキル：priority_skills
 
-Agent名：material_collect
-   学習教材件数が存在しない場合に、学習スキル見直した後で学習教材の収集を行うエージェントです。
-   実行条件：
-   　学習教材件数が0件で、学習対象スキルの見直し後に実行する
-   入力：
-   　学習トピック：topic
-   　学習優先スキル：priority_skills
-   出力：
-   　学習教材：knowledge_results
-
 Agent名：learning_plan
    学習計画を作成するエージェントです。
    実行条件：
@@ -389,26 +384,39 @@ Agent名：learning_plan
    出力：
    　学習計画：learning_plans
 
+利用可能なTool：
+Tool名：material_collect
+   学習教材件数が存在しない場合に、学習スキル見直した後で学習教材の収集を行うツールです。
+   実行条件：
+   　学習教材件数が0件で、学習対象スキルの見直し後に実行する
+   入力：
+   　学習トピック：topic
+   　学習優先スキル：priority_skills
+   出力：
+   　学習教材：knowledge_results
+
 ルール:
-- 利用可能なAgentに記載の「Agent名」のみで実行順に回答する
-- Agentは必要と判断した場合のみ実行すること
-- 不要なAgentは実行しなくてよい
-- [steps]には「Agent名」を設定する
+- 利用可能なAgentに記載の「Agent名/Tool名」のみで実行順に回答する
+- Agent/Toolは必要と判断した場合のみ実行すること
+- 不要なAgent/Toolは実行しなくてよい
+- [type]には 実行「Agent名/Tool名」からagent/toolの何れかを設定する
+- [steps]には「Agent名/Tool名」を設定する
 - [steps]は重複しないこと
 - [reason]には実行順を決定した理由を設定する
-- [input]には、実行「Agent名」に記載された入力の項目名（英字）の全てをリスト形式で設定する
-- [output]には、実行「Agent名」に記載された出力の項目名（英字）を設定する
+- [input]には、実行「Agent名/Tool名」に記載された入力の項目名（英字）の全てをリスト形式で設定する
+- [output]には、実行「Agent名/Tool名」に記載された出力の項目名（英字）を設定する
 - 学習教材件数が0件の場合は、学習スキルの見直しを行い、学習教材の収集を行う。
 - 学習教材件数が0件以外の場合は、学習スキルの見直しは行わず「Agent名：learning_plan」のみ実行する
 - 再計画回数が2以上の場合は、「Agent名：learning_plan」のみ実行する
-- 「Agent名：material_collect」 設定時は 「Agent名：learning_plan」を設定しない
+- 「Tool名：material_collect」 設定時は 「Agent名：learning_plan」を設定しない
 
 出力形式：
 以下のJSON形式のみで回答してください。
 {{
 "items":[
 {{
-  "steps":"Agent名",
+  "type":"agent/tool",
+  "steps":"Agent名/Tool名",
   "reason":"理由",
   "input":["入力項目名"],
   "output":"出力"
@@ -420,12 +428,14 @@ Agent名：learning_plan
 {{
 "items":[
 {{
+  "type":"agent",
   "steps":"basic_skill",
   "reason":"学習教材が存在しないため、学習対象スキルを見直す",
   "input":["topic"],
   "output":"priority_skills"
 }},
 {{
+  "type":"tool",
   "steps":"material_collect",
   "reason":"見直し後の学習対象スキルに対する教材を収集する",
   "input":["topic","priority_skills"],

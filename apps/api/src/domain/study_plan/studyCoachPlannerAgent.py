@@ -37,6 +37,7 @@ class StudyCoachPlannerAgent:
         for item in execution.items:
             self.logger.info(
                 f"""実行順の判定結果（{plan_type}）
+                type={item.type}
                 step={item.steps}
                 reason={item.reason}
                 input={item.input}
