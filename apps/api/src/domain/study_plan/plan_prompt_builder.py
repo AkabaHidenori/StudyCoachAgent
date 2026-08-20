@@ -351,12 +351,16 @@ Tool名：material_collect
     @staticmethod
     def build_execution_replan_prompt(
         topic: str,
-        workflow_state: WorkflowState
+        workflow_state: WorkflowState,
+        event : WorkflowEvent
       ) -> str:
 
       return f"""
 あなたは学習支援エージェントの司令塔です。
-学習教材件数から、次に実行するAgent/Toolの実行計画を決定します。
+発生イベント内容から、次に実行するAgent/Toolの実行計画を決定します。
+
+発生イベント種別：{event.event_type}
+発生イベント：{event.reason}
 
 学習教材件数：{workflow_state.material_count}
 再計画回数　：{workflow_state.retry_count}
@@ -405,8 +409,8 @@ Tool名：material_collect
 - [reason]には実行順を決定した理由を設定する
 - [input]には、実行「Agent名/Tool名」に記載された入力の項目名（英字）の全てをリスト形式で設定する
 - [output]には、実行「Agent名/Tool名」に記載された出力の項目名（英字）を設定する
-- 学習教材件数が0件の場合は、学習スキルの見直しを行い、学習教材の収集を行う。
-- 学習教材件数が0件以外の場合は、学習スキルの見直しは行わず「Agent名：learning_plan」のみ実行する
+- 学習教材が存在しない場合は、学習スキルの見直しを行い、学習教材の収集を行う。
+- 学習教材が存在する場合は、学習スキルの見直しは行わず「Agent名：learning_plan」のみ実行する
 - 再計画回数が2以上の場合は、「Agent名：learning_plan」のみ実行する
 - 「Tool名：material_collect」 設定時は 「Agent名：learning_plan」を設定しない
 

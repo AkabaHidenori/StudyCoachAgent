@@ -26,7 +26,11 @@ class StateUpdater:
                 total_count += len(knowledge_result.hits)
             workflow_state.material_count = total_count
             workflow_state.retry_count += 1
-            return WorkflowEvent(event_type="material_collected",reason="教材検索結果が更新された")
+            if total_count == 0:
+                return WorkflowEvent(event_type="material_collected",reason="学習教材が存在しない")
+            else:
+                return WorkflowEvent(event_type="material_collected",reason="学習教材収集完了（存在する）")
+                
         return None
     
 # Agent/Toolの実行クラス
@@ -75,20 +79,8 @@ class ExecutionEngine:
             # 学習教材収集件数の更新時には、ＷＦ実行計画を再実行
             event =self.updater.update(workflow_state,item.output,result)
             if event is not None:
-                additional_plan =self.planner.replan(context["topic"],workflow_state)
+                additional_plan =self.planner.replan(context["topic"],workflow_state,event)
                 plan_list.items.extend(additional_plan.items)                
-
-            # # 学習教材収集件数の更新
-            # if item.output == "knowledge_results":
-            #     total_count = 0
-            #     for knowledge_result in context[item.output]:
-            #         total_count += len(knowledge_result.hits)
-            #     workflow_state.material_count = total_count
-            #     # 学習教材収集後に、Agent実行計画を再計画する
-            #     workflow_state.retry_count += 1
-
-            #     additional_plan =self.planner.replan(context["topic"],workflow_state)
-            #     plan_list.items.extend(additional_plan.items)
 
             index += 1
         return context

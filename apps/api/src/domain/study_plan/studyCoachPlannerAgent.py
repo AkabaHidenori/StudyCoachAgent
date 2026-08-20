@@ -65,15 +65,20 @@ class StudyCoachPlannerAgent:
         return self._execute_plan_prompt(prompt,"初回計画")
 
     # Agent実行計画の再計画
-    def replan(self,topic: str,workflow_state: WorkflowState) -> ExecutionPlanList:
+    def replan(self,topic: str,
+               workflow_state: WorkflowState,
+               event: WorkflowEvent
+               ) -> ExecutionPlanList:
       self.logger.info("StudyCoachPlannerAgent::replan Call!!!!  ")
-      self.logger.info(f"StudyCoachPlannerAgent::replan 　教材件数：{workflow_state.material_count}")
-      self.logger.info(f"StudyCoachPlannerAgent::replan 再計画回数：{workflow_state.retry_count}")
+      self.logger.info(f"StudyCoachPlannerAgent::replan 発生イベント：{event.event_type}")
+      self.logger.info(f"StudyCoachPlannerAgent::replan 　　教材件数：{workflow_state.material_count}")
+      self.logger.info(f"StudyCoachPlannerAgent::replan 　再計画回数：{workflow_state.retry_count}")
 
       # LLMプロンプト作成
       prompt = PromptBuilder.build_execution_replan_prompt(
           topic,
-          workflow_state
+          workflow_state,
+          event
       ) 
       # self.logger.info(f"StudyCoachPlannerAgent replan Prompt:{prompt}")
     
