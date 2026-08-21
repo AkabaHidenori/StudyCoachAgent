@@ -2,8 +2,13 @@ import logging
 from typing import Protocol
 from azure.search.documents import SearchClient
 from azure.search.documents.models import VectorizableTextQuery
-from src.domain.study_plan.plan_models import TestResult,SearchHistory,SearchKnowledgeInput,SearchKnowledgeResult,SearchCitation,SearchHit
 from src.utils.db import SqlServerDatabase,execute_query
+from src.domain.study_plan.plan_models import (TestResult,
+                                               SearchHistory,
+                                               SearchKnowledgeInput,
+                                               SearchKnowledgeResult,
+                                               SearchCitation,
+                                               SearchHit)
 
 class IStudyPlanRepository(Protocol):
     def get_latest_test_results(

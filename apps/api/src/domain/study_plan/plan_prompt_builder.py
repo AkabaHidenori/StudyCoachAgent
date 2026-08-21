@@ -1,6 +1,13 @@
 # 学習計画作成プロンプト
-from src.domain.study_plan.plan_models import TestResult,SearchHistory,WeakSkill,PrioritySkill,SearchKnowledgeResult,WorkflowState,WorkflowEvent
-
+from src.domain.study_plan.plan_models import (
+  TestResult,  
+  SearchHistory,  
+  WeakSkill,  
+  PrioritySkill,  
+  SearchKnowledgeResult,  
+  WorkflowState,  
+  WorkflowEvent
+  )
 class PromptBuilder:
 
     # テスト結果の展開
