@@ -118,8 +118,9 @@ class ExecutionPlan(BaseModel):
     type: Literal["agent","tool"]
     steps: str
     reason: str 
-    output: str
-    input : list[str] = []
+    # IN/OUT情報は、Agent/Tool定義に持ち込む
+    # output: str
+    # input : list[str] = []
 
     # stepsの項目チェック
     @field_validator("steps")

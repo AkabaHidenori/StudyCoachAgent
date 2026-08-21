@@ -1,11 +1,14 @@
 # 学習計画作成プロンプト
-from src.domain.study_plan.plan_models import *
+from src.domain.study_plan.plan_models import TestResult,SearchHistory,WeakSkill,PrioritySkill,SearchKnowledgeResult,WorkflowState,WorkflowEvent
 
 class PromptBuilder:
 
     # テスト結果の展開
     @staticmethod
     def build_test_result(test_results: list[TestResult]) -> str:
+      if len(test_results) == 0 :
+        return "テスト結果は存在しません"
+
       test_context =[]
       test_context.append("【テスト結果】")
       for test_item in test_results:
@@ -15,6 +18,9 @@ class PromptBuilder:
     # 検索結果の展開    
     @staticmethod
     def build_search_history(search_histories: list[SearchHistory]) -> str:
+      if len(search_histories) == 0 :
+        return "検索回数は存在しません"
+
       history_context =[]
       history_context.append("【検索回数】")
       for history_item in search_histories:
@@ -256,45 +262,25 @@ class PromptBuilder:
 
 利用可能なAgent：
 Agent名：weak_skill_analysis
-   テスト結果と検索回数から、弱点スキルを抽出するエージェントです。
+   継続学習者（テスト結果または検索回数が存在する）に対して、弱点スキルを決定するエージェントです。
    実行条件：
    　テスト結果または検索回数の何れかが存在する
-   入力：
-   　テスト結果：test_results
-   　検索回数：search_histories
-   　上位件数：top
-   出力：
-   　弱点スキル：weak_skills
 
 Agent名：skill_advice
-   学習するべきスキルを決定するエージェントです。
+   継続学習者に対して、決定した弱点スキルから学習スキルを決定するエージェントです。
    実行条件：
    　弱点スキルが存在する
-   入力：
-   　学習トピック：topic
-   　弱点スキル：weak_skills
-   出力：
-   　学習優先スキル：priority_skills
 
 Agent名：basic_skill
-   初回学習者が学習するべきスキルを決定するエージェントです。
+   初回学習者（テスト結果と検索回数が存在しない）に対して、学習スキルを決定するエージェントです。
    実行条件：
-   　テスト結果または検索回数が存在しない
-   入力：
-   　学習トピック：topic
-   出力：
-   　学習優先スキル：priority_skills
+   　テスト結果と検索回数が存在しない
 
 利用可能なTool：
 Tool名：material_collect
-   学習スキルに対する学習教材の収集を行うツールです。
+   継続学習者／初回学習者向けに決定した学習スキルに対する学習教材の収集を行うツールです。
    実行条件：
-   　学習対象スキルが決定している
-   入力：
-   　学習トピック：topic
-   　学習優先スキル：priority_skills
-   出力：
-   　学習教材：knowledge_results
+   　最後に実行する
 
 {test_result}
 
@@ -308,8 +294,7 @@ Tool名：material_collect
 - [steps]には「Agent名/Tool名」を設定する
 - [steps]は重複しないこと
 - [reason]には実行順を決定した理由を設定する
-- [input]には、実行「Agent名/Tool名」に記載された入力の項目名（英字）の全てをリスト形式で設定する
-- [output]には、実行「Agent名/Tool名」に記載された出力の項目名（英字）を設定する
+- 「Tool名：material_collect」を最後に実行すること
 
 出力形式：
 以下のJSON形式のみで回答してください。
@@ -318,9 +303,7 @@ Tool名：material_collect
 {{
   "type":"agent/tool",
   "steps":"Agent名/Tool名",
-  "reason":"理由",
-  "input":["入力項目名"],
-  "output":"出力"
+  "reason":"理由"
 }}
 ]
 }}
@@ -331,16 +314,12 @@ Tool名：material_collect
 {{
   "type":"agent",
   "steps":"basic_skill",
-  "reason":"テスト結果・検索回数が存在せず、初回学習向けの学習対象スキルを決定する",
-  "input":["topic"],
-  "output":"priority_skills"
+  "reason":"テスト結果・検索回数が存在せず、初回学習向けの学習対象スキルを決定する"
 }},
 {{
   "type":"tool",
   "steps":"material_collect",
-  "reason":"学習対象スキルを決定した後で、学習対象スキルに対する教材を収集する",
-  "input":["topic","priority_skills"],
-  "output":"knowledge_results"
+  "reason":"学習対象スキルを決定した後で、学習対象スキルに対する教材を収集する"
 }}
 ]
 }}
@@ -370,34 +349,17 @@ Agent名：basic_skill
    学習教材件数が存在しない場合に、学習スキルの見直しをするエージェントです。
    実行条件：
    　学習教材件数が0件の場合に実行する
-   入力：
-   　学習トピック：topic
-   出力：
-   　学習優先スキル：priority_skills
 
 Agent名：learning_plan
    学習計画を作成するエージェントです。
    実行条件：
    　学習教材件数が1件以上の場合、または再計画回数が2以上の場合に実行する
-   入力：
-   　学習トピック：topic
-   　テスト結果：test_results
-   　検索回数：search_histories
-   　学習優先スキル：priority_skills
-   　学習教材：knowledge_results
-   出力：
-   　学習計画：learning_plans
 
 利用可能なTool：
 Tool名：material_collect
    学習教材件数が存在しない場合に、学習スキル見直した後で学習教材の収集を行うツールです。
    実行条件：
    　学習教材件数が0件で、学習対象スキルの見直し後に実行する
-   入力：
-   　学習トピック：topic
-   　学習優先スキル：priority_skills
-   出力：
-   　学習教材：knowledge_results
 
 ルール:
 - 利用可能なAgentに記載の「Agent名/Tool名」のみで実行順に回答する
@@ -407,8 +369,6 @@ Tool名：material_collect
 - [steps]には「Agent名/Tool名」を設定する
 - [steps]は重複しないこと
 - [reason]には実行順を決定した理由を設定する
-- [input]には、実行「Agent名/Tool名」に記載された入力の項目名（英字）の全てをリスト形式で設定する
-- [output]には、実行「Agent名/Tool名」に記載された出力の項目名（英字）を設定する
 - 学習教材が存在しない場合は、学習スキルの見直しを行い、学習教材の収集を行う。
 - 学習教材が存在する場合は、学習スキルの見直しは行わず「Agent名：learning_plan」のみ実行する
 - 再計画回数が2以上の場合は、「Agent名：learning_plan」のみ実行する
@@ -421,9 +381,7 @@ Tool名：material_collect
 {{
   "type":"agent/tool",
   "steps":"Agent名/Tool名",
-  "reason":"理由",
-  "input":["入力項目名"],
-  "output":"出力"
+  "reason":"理由"
 }}
 ]
 }}
@@ -434,16 +392,12 @@ Tool名：material_collect
 {{
   "type":"agent",
   "steps":"basic_skill",
-  "reason":"学習教材が存在しないため、学習対象スキルを見直す",
-  "input":["topic"],
-  "output":"priority_skills"
+  "reason":"学習教材が存在しないため、学習対象スキルを見直す"
 }},
 {{
   "type":"tool",
   "steps":"material_collect",
-  "reason":"見直し後の学習対象スキルに対する教材を収集する",
-  "input":["topic","priority_skills"],
-  "output":"knowledge_results"
+  "reason":"見直し後の学習対象スキルに対する教材を収集する"
 }}
 ]
 }}

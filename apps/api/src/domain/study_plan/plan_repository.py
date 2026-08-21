@@ -1,10 +1,30 @@
 import logging
+from typing import Protocol
 from azure.search.documents import SearchClient
 from azure.search.documents.models import VectorizableTextQuery
-from src.domain.study_plan.plan_models import *
-from src.utils.db import SqlServerDatabase
-from src.utils.db import *
+from src.domain.study_plan.plan_models import TestResult,SearchHistory,SearchKnowledgeInput,SearchKnowledgeResult,SearchCitation,SearchHit
+from src.utils.db import SqlServerDatabase,execute_query
 
+class IStudyPlanRepository(Protocol):
+    def get_latest_test_results(
+        self,
+        user_id: str,
+        topic :str
+    ) -> list:
+        ...
+    def get_search_history(
+        self,
+        user_id: str,
+        topic :str
+    ) -> list:
+        ...
+
+class ISearchKnowledgeRepository(Protocol):
+    def search(
+        self,
+        request: SearchKnowledgeInput
+    ) -> SearchKnowledgeResult:
+        ...
 # SQLServer版（DB接続）の学習計画用検索クラス
 class SqlServerStudyPlanRepository:
 

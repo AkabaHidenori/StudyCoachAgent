@@ -1,35 +1,33 @@
 # 学習計画作成サービス
 
 import logging
-from src.domain.study_plan.plan_models import *
-from src.domain.study_plan.repository_interface  import IStudyPlanRepository,ISearchKnowledgeRepository
-from src.domain.study_plan.llm_driver_interface import ILlmDriver
-from src.domain.study_plan.learningMaterialCollector import LearningMaterialCollector
-from src.domain.study_plan.weakSkillAnalyzer import WeakSkillAnalyzer
-from src.domain.study_plan.skillAdvisorAgent import SkillAdvisorAgent,BasicSkillAdvisorAgent
-from src.domain.study_plan.learningPlannerAgent import LearningPlannerAgent
-from src.domain.study_plan.studyCoachPlannerAgent import StudyCoachPlannerAgent
-from src.domain.study_plan.agentRegistry import AgentRegistry,AgentDefinition
-from src.domain.study_plan.toolRegistry import ToolRegistry,ToolDefinition
+from src.domain.study_plan.plan_models import WorkflowState,WorkflowEvent,ExecutionPlan,ExecutionPlanList
+from src.domain.study_plan.plan_repository  import IStudyPlanRepository,ISearchKnowledgeRepository
+from src.domain.study_plan.llm_driver import ILlmDriver
+from src.domain.study_plan.learning_material_collector import LearningMaterialCollector
+from src.domain.study_plan.weak_skill_analyzer import WeakSkillAnalyzer
+from src.domain.study_plan.skill_advisor_agent import SkillAdvisorAgent,BasicSkillAdvisorAgent
+from src.domain.study_plan.learning_planner_agent import LearningPlannerAgent
+from src.domain.study_plan.study_coach_planner_agent import StudyCoachPlannerAgent
+from src.domain.study_plan.plan_registry import AgentRegistry,AgentDefinition,ExecutableDefinition,ToolRegistry,ToolDefinition
 
 
 # WF実行状態更新（学習教材収集結果）
 class StateUpdater:
 
     # ＷＦ実行計画の見直し要否を判断する
-    def update(self,workflow_state: WorkflowState,output_name: str,result: object) -> WorkflowEvent:
+    def update(self,workflow_state: WorkflowState,output_name: str,result: object) -> WorkflowEvent| None:
 
         # knowledge_results実行時は、学習教材収集件数の更新（学習教材収集件数を設定）
         if output_name == "knowledge_results":
-            total_count = 0
-            for knowledge_result in result:
-                total_count += len(knowledge_result.hits)
+            total_count = sum(len(item.hits)
+                              for item in result)
             workflow_state.material_count = total_count
             workflow_state.retry_count += 1
             if total_count == 0:
-                return WorkflowEvent(event_type="material_collected",reason="学習教材が存在しない")
+                return WorkflowEvent(event_type="material_not_found",reason="学習教材が存在しない")
             else:
-                return WorkflowEvent(event_type="material_collected",reason="学習教材収集完了（存在する）")
+                return WorkflowEvent(event_type="material_found",reason="学習教材収集完了（存在する）")
                 
         return None
     
@@ -47,6 +45,23 @@ class ExecutionEngine:
         self.planner = planner
         self.updater = StateUpdater()
 
+    def _get_definition(
+        self,
+        item:ExecutionPlan
+    ) -> ExecutableDefinition:
+        
+        if item.type == "agent":
+            definition = self.agent_registry.get(item.steps)
+        elif item.type == "tool":
+            definition = self.tool_registry.get(item.steps)
+        else:
+            raise ValueError(f"Unsupported type:{item.type}")
+
+        if definition is None:
+            raise ValueError(f"Definition not found:{item.steps}")
+
+        return definition
+    
     # Agent/Tool実行
     def execute(self,plan_list:ExecutionPlanList,context:dict,) ->dict:
 
@@ -57,27 +72,20 @@ class ExecutionEngine:
         index = 0
         while index < len(plan_list.items):
             item = plan_list.items[index]
-            # 実行Agentのパラメータ設定
+            # 実行Agent/Toolの取得
+            definition = self._get_definition(item)
+            # 実行Agent/Toolのパラメータ設定
             params = [
                 context[key]
-                for key in item.input
+                for key in definition.input_schema
             ]
-            # Agent実行
-            if item.type == "agent":
-                definition = self.agent_registry.get(item.steps)
-                # 実行Agentの呼び出し
-                result = getattr(definition.instance,definition.method_name)(*params)
-            # Tool実行
-            else:
-                definition = self.tool_registry.get(item.steps)
-                # 実行Toolの呼び出し
-                result = getattr(definition.instance,definition.method_name)(*params)
-
+            # 実行Toolの呼び出し
+            result = getattr(definition.instance,definition.method_name)(*params)
             # 実行Agent／Toolの戻り値格納
-            context[item.output] = result
+            context[definition.output_schema] = result
 
             # 学習教材収集件数の更新時には、ＷＦ実行計画を再実行
-            event =self.updater.update(workflow_state,item.output,result)
+            event =self.updater.update(workflow_state,definition.output_schema,result)
             if event is not None:
                 additional_plan =self.planner.replan(context["topic"],workflow_state,event)
                 plan_list.items.extend(additional_plan.items)                
@@ -106,7 +114,14 @@ class PlanService:
         # 学習スキル用教材収集
         registry.register("material_collect",
                           ToolDefinition(
-                             LearningMaterialCollector(self.search_repository,self.logger),"collect"))
+                            name="material_collect",
+                            instance=LearningMaterialCollector(
+                                self.search_repository,self.logger), 
+                            method_name="collect",
+                            description="学習教材収集",
+                            input_schema=["topic","priority_skills"],                   
+                            output_schema="knowledge_results" 
+                            ))
         return registry
     
     # Agent の登録
@@ -115,25 +130,47 @@ class PlanService:
         # 弱点スキル選定
         registry.register("weak_skill_analysis",
                           AgentDefinition(
-                             WeakSkillAnalyzer(self.logger),"analyze"))
+                            name="weak_skill_analysis", 
+                            instance=WeakSkillAnalyzer(self.logger),
+                            method_name="analyze",
+                            description="弱点スキル分析",
+                            input_schema=["test_results","search_histories","top"],                   
+                            output_schema="weak_skills"
+                            ))
         # 学習スキル判定（テスト結果・検索履歴から判断）
         registry.register("skill_advice",
                           AgentDefinition(
-                             SkillAdvisorAgent(self.llm_driver,self.logger),"advise"))
+                            name="skill_advice",
+                            instance=SkillAdvisorAgent(
+                                self.llm_driver,self.logger),
+                            method_name="advise",
+                            description="学習スキル決定",
+                            input_schema=["topic","weak_skills"],                   
+                            output_schema="priority_skills" 
+                            ))
         # 学習スキル判定（初回学習者向け）
         registry.register("basic_skill",
                           AgentDefinition(
-                             BasicSkillAdvisorAgent(self.logger),"advise"))
+                            name="basic_skill", 
+                            instance=BasicSkillAdvisorAgent(self.logger),      
+                            method_name="advise", 
+                            description="初回学習スキル決定", 
+                            input_schema=["topic"],                  
+                            output_schema="priority_skills"
+                            ))
         
-        # 学習スキル用教材収集(Agent と Toolを区別)
-        # registry.register("material_collect",
-        #                   AgentDefinition(
-        #                      LearningMaterialCollector(self.search_repository,self.logger),"collect"))
-
         # 学習スキル別学習計画提案
         registry.register("learning_plan",
                           AgentDefinition(
-                             LearningPlannerAgent(self.llm_driver,self.logger),"create_plan"))
+                            name="learning_plan",
+                            instance=LearningPlannerAgent(
+                                 self.llm_driver,self.logger),
+                            method_name="create_plan",
+                            description="学習スキル別学習計画提案",
+                            input_schema=["topic","test_results","search_histories",
+                             "priority_skills","knowledge_results"],                   
+                            output_schema="learning_plans"
+                            ))
 
         return registry
 

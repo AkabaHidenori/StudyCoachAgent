@@ -1,6 +1,12 @@
 import os
 import logging
 from openai import AzureOpenAI
+from typing import Protocol
+
+class ILlmDriver(Protocol):
+
+    def generate(self, prompt: str) -> str:
+        ...
 
 class LlmDriver:
 

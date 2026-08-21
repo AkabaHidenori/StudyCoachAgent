@@ -1,8 +1,8 @@
 import json
 import logging
-from src.domain.study_plan.plan_models import *
+from src.domain.study_plan.plan_models import ExecutionPlanList,TestResult,SearchHistory,WorkflowState,WorkflowEvent
 from src.domain.study_plan.plan_prompt_builder import PromptBuilder
-from src.domain.study_plan.llm_driver_interface import ILlmDriver
+from src.domain.study_plan.llm_driver import ILlmDriver
 
 # 学習計画作成オーケストレータ―
 class StudyCoachPlannerAgent:
@@ -40,8 +40,6 @@ class StudyCoachPlannerAgent:
                 type={item.type}
                 step={item.steps}
                 reason={item.reason}
-                input={item.input}
-                output={item.output}
                 """
             )
         return execution
